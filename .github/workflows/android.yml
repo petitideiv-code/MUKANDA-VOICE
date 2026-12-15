@@ -24,7 +24,15 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-     
+          
+      - name: Extrair projeto
+        run: |
+          mkdir -p android-project
+          ls -la
+          unzip -l MUKANDA_VOICE_0.2_OPPO_A5s.zip
+          unzip -o MUKANDA_VOICE_0.2_OPPO_A5s.zip -d android-project
+          ls -la android-project
+    
       - name: Verificar ficheiros do projeto
         run: |
           find android-project -maxdepth 5 -type f | sort | head -100
