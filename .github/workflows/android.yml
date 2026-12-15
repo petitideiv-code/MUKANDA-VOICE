@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Preparar Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -23,7 +23,10 @@ jobs:
       - name: Preparar Android
         uses: android-actions/setup-android@v3
 
+      - name: Aceitar licencas Android
+        run: yes | sdkmanager --licenses || true
+
       - name: Verificar ficheiros
-        run: |
-          find . -name gradlew -type f
+        run: find . -name gradlew -type f
+
 
