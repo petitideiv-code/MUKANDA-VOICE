@@ -24,6 +24,7 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+     
       - name: Verificar ficheiros do projeto
         run: |
           find android-project -maxdepth 5 -type f | sort | head -100
