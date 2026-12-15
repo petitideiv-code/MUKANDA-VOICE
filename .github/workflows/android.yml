@@ -39,7 +39,7 @@ jobs:
 
       - name: Compilar APK
         run: |
-          cd android-project
+          cd android-project/MUKANDA_VOICE_0.3_OPPO_A5s
           gradle assembleDebug
 
       - name: Guardar APK
