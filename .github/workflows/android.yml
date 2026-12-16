@@ -28,6 +28,9 @@ jobs:
       - name: Preparar Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Aceitar licenças Android
+        run: yes | sdkmanager --licenses
+
       - name: Criar APK
         run: gradle :app:assembleDebug
 
