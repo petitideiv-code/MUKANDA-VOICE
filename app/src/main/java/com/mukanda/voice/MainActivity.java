@@ -5,8 +5,10 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
@@ -14,9 +16,8 @@ import android.speech.tts.TextToSpeech;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.view.View;
-import android.widget.Toast;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -25,6 +26,9 @@ public class MainActivity extends Activity {
     private TextToSpeech voz;
     private SpeechRecognizer reconhecedor;
     private TextView estado;
+
+    private static final int PERMISSAO_AUDIO = 1;
+    private static final int PERMISSAO_CONTACTOS = 2;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,17 +65,17 @@ public class MainActivity extends Activity {
         });
 
         falar.setOnClickListener(v -> iniciarEscuta());
+
         cancelar.setOnClickListener(v -> {
-            if (reconhecedor != null) {
-                reconhecedor.cancel();
-            }
+            if (reconhecedor != null) reconhecedor.cancel();
             estado.setText("Escuta cancelada.");
         });
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(
-                new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+                new String[]{Manifest.permission.RECORD_AUDIO},
+                PERMISSAO_AUDIO);
         }
     }
 
@@ -81,15 +85,12 @@ public class MainActivity extends Activity {
             return;
         }
 
-        if (reconhecedor != null) {
-            reconhecedor.destroy();
-        }
+        if (reconhecedor != null) reconhecedor.destroy();
 
         reconhecedor = SpeechRecognizer.createSpeechRecognizer(this);
 
         reconhecedor.setRecognitionListener(new RecognitionListener() {
-            @Override
-            public void onReadyForSpeech(Bundle params) {
+            @Override public void onReadyForSpeech(Bundle params) {
                 estado.setText("Estou a ouvir...");
             }
 
@@ -97,18 +98,15 @@ public class MainActivity extends Activity {
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}
 
-            @Override
-            public void onEndOfSpeech() {
+            @Override public void onEndOfSpeech() {
                 estado.setText("A processar...");
             }
 
-            @Override
-            public void onError(int error) {
+            @Override public void onError(int error) {
                 estado.setText("Não consegui perceber. Tenta novamente.");
             }
 
-            @Override
-            public void onResults(Bundle results) {
+            @Override public void onResults(Bundle results) {
                 ArrayList<String> textos =
                     results.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION);
@@ -122,76 +120,163 @@ public class MainActivity extends Activity {
             @Override public void onEvent(int eventType, Bundle params) {}
         });
 
-        Intent pedido = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        Intent pedido = new Intent(
+            RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+
         pedido.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         pedido.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-PT");
-        pedido.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-PT");
-        pedido.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
 
         reconhecedor.startListening(pedido);
     }
 
-    private void executarComando(String frase) {
-        String comando = frase.toLowerCase(Locale.ROOT).trim();
+    private String normalizar(String texto) {
+        String semAcentos = Normalizer.normalize(
+            texto.toLowerCase(Locale.ROOT),
+            Normalizer.Form.NFD);
+        return semAcentos.replaceAll("\\p{M}", "").trim();
+    }
 
+    private void executarComando(String frase) {
+        String comando = normalizar(frase);
         estado.setText("Ouvi: " + frase);
 
-        if (comando.contains("olá") ||
-            comando.contains("ola") ||
-            comando.contains("bom dia") ||
-            comando.contains("boa tarde") ||
-            comando.contains("boa noite")) {
+        if (comando.contains("ligar para") ||
+            comando.contains("telefonar para") ||
+            comando.contains("chamar")) {
+
+            String destino = comando
+                .replace("ligar para", "")
+                .replace("telefonar para", "")
+                .replace("chamar", "")
+                .trim();
+
+            String numero = destino.replaceAll("[^0-9]", "");
+
+            if (numero.length() >= 6) {
+                abrirMarcador(numero);
+            } else if (!destino.isEmpty()) {
+                procurarContacto(destino);
+            } else {
+                responder("Diz o nome ou o número do contacto.");
+            }
+
+        } else if (comando.contains("ola") ||
+                   comando.contains("bom dia") ||
+                   comando.contains("boa tarde") ||
+                   comando.contains("boa noite")) {
             responder("Olá! Sou o Mukanda Voice. Como posso ajudar?");
-        }
-        else if (comando.contains("quem és") ||
-                 comando.contains("quem es")) {
+
+        } else if (comando.contains("quem es")) {
             responder("Sou o Mukanda Voice, o teu assistente virtual.");
-        }
-        else if (comando.contains("definições") ||
-                 comando.contains("configurações")) {
+
+        } else if (comando.contains("definicoes") ||
+                   comando.contains("configuracoes")) {
             responder("Vou abrir as definições.");
             startActivity(new Intent(
                 android.provider.Settings.ACTION_SETTINGS));
-        }
-        else if (comando.contains("ligar para") ||
-                 comando.contains("telefonar para") ||
-                 comando.contains("chamar")) {
-            String numero = comando.replaceAll("[^0-9]", "");
 
-            if (numero.length() >= 6) {
-                responder("Vou abrir o marcador para confirmares a chamada.");
-                Intent chamada = new Intent(Intent.ACTION_DIAL);
-                chamada.setData(Uri.parse("tel:" + numero));
-                startActivity(chamada);
+        } else if (comando.contains("ajuda")) {
+            responder("Podes pedir para ligar para um número ou para um contacto guardado.");
+
+        } else {
+            responder("Ainda não sei executar esse comando.");
+        }
+    }
+
+    private void procurarContacto(String nome) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                new String[]{Manifest.permission.READ_CONTACTS},
+                PERMISSAO_CONTACTOS);
+            responder("Preciso de autorização para consultar os contactos. Depois repete o pedido.");
+            return;
+        }
+
+        Cursor cursor = null;
+
+        try {
+            String selecao =
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                + " LIKE ?";
+
+            String[] argumentos = {"%" + nome + "%"};
+
+            cursor = getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                },
+                selecao,
+                argumentos,
+                null
+            );
+
+            if (cursor != null && cursor.moveToFirst()) {
+                String nomeEncontrado = cursor.getString(0);
+                String numeroEncontrado = cursor.getString(1);
+
+                responder("Encontrei " + nomeEncontrado +
+                    ". Vou abrir o marcador para confirmares.");
+
+                abrirMarcador(numeroEncontrado);
             } else {
-                responder("Não consegui identificar o número. Repete, por favor.");
+                responder("Não encontrei esse contacto. Podes ditar o número.");
             }
+
+        } catch (Exception e) {
+            responder("Não consegui consultar os contactos.");
+        } finally {
+            if (cursor != null) cursor.close();
         }
-        else if (comando.contains("ajuda")) {
-            responder("Podes dizer olá, perguntar quem sou, abrir as definições ou pedir para ligar para um número.");
-        }
-        else {
-            responder("Ainda não sei executar esse comando. Diz ajuda para conhecer os comandos disponíveis.");
-        }
+    }
+
+    private void abrirMarcador(String numero) {
+        responder("Vou abrir o marcador para confirmares a chamada.");
+
+        Intent chamada = new Intent(Intent.ACTION_DIAL);
+        chamada.setData(Uri.parse(
+            "tel:" + numero.replaceAll("[^0-9+]", "")));
+
+        startActivity(chamada);
     }
 
     private void responder(String mensagem) {
         estado.setText(mensagem);
+
         if (voz != null) {
-            voz.speak(mensagem, TextToSpeech.QUEUE_FLUSH, null, "mukanda");
+            voz.speak(mensagem, TextToSpeech.QUEUE_FLUSH,
+                null, "mukanda");
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(
+            requestCode, permissions, grantResults);
+
+        if (requestCode == PERMISSAO_CONTACTOS) {
+            if (grantResults.length > 0 &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                responder("Autorização concedida. Podes repetir o pedido.");
+            } else {
+                responder("Sem autorização não consigo consultar os contactos.");
+            }
         }
     }
 
     @Override
     protected void onDestroy() {
-        if (reconhecedor != null) {
-            reconhecedor.destroy();
-        }
+        if (reconhecedor != null) reconhecedor.destroy();
+
         if (voz != null) {
             voz.stop();
             voz.shutdown();
         }
+
         super.onDestroy();
     }
 }
