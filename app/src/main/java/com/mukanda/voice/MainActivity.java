@@ -311,7 +311,6 @@ public class MainActivity extends Activity {
 
         responder(lista.toString());
     }
-
     
 private void abrirAplicacao(String nome) {
     String destino = memoria.getString(nome, nome);
@@ -382,6 +381,7 @@ private void abrirAplicacao(String nome) {
 
         responder("Não encontrei essa aplicação. Verifica se está instalada ou ensina-me outro nome.");
     }
+
     private void procurarContacto(String nome) {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
