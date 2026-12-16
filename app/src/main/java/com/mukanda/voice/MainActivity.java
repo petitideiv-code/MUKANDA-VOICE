@@ -382,7 +382,6 @@ private void abrirAplicacao(String nome) {
 
         responder("Não encontrei essa aplicação. Verifica se está instalada ou ensina-me outro nome.");
     }
-
     private void procurarContacto(String nome) {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
