@@ -350,38 +350,7 @@ private void abrirAplicacao(String nome) {
 
     responder("Não encontrei essa aplicação. Verifica se está instalada.");
 }
-        String destino = memoria.getString(nome, nome);
-        PackageManager gestor = getPackageManager();
-
-        List<ApplicationInfo> aplicacoes =
-            gestor.getInstalledApplications(0);
-
-        for (ApplicationInfo app : aplicacoes) {
-            String nomeApp = normalizar(
-                app.loadLabel(gestor).toString());
-
-            if (nomeApp.equals(destino) ||
-                nomeApp.contains(destino) ||
-                destino.contains(nomeApp)) {
-
-                Intent abrir =
-                    gestor.getLaunchIntentForPackage(app.packageName);
-
-                if (abrir != null &&
-                    !app.packageName.equals(getPackageName())) {
-
-                    responder("Vou abrir " +
-                        app.loadLabel(gestor).toString());
-
-                    startActivity(abrir);
-                    return;
-                }
-            }
-        }
-
-        responder("Não encontrei essa aplicação. Verifica se está instalada ou ensina-me outro nome.");
-    }
-
+    
     private void procurarContacto(String nome) {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
