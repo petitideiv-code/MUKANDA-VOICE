@@ -1,49 +1,38 @@
-name: Android CI
+
+name: MUKANDA VOICE APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Obter projeto
+      - name: Obter código
         uses: actions/checkout@v4
 
       - name: Preparar Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Preparar licencas Android
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          
-      - name: Extrair projeto
-        run: |
-          mkdir -p android-project
-          ls -la
-          unzip -l MUKANDA_VOICE_0.3_OPPO_A5s.zip
-          unzip -o MUKANDA_VOICE_0.3_OPPO_A5s.zip -d android-project
-          ls -la android-project
-    
-      - name: Verificar ficheiros do projeto
-        run: |
-          find android-project -maxdepth 5 -type f | sort | head -100
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2.1'
 
-      - name: Compilar APK
-        run: |
-          cd android-project/MUKANDA_VOICE_0.3_OPPO_A5s
-          gradle assembleDebug
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Criar APK
+        run: gradle :app:assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: MUKANDA-VOICE-APK
-          path: android-project/**/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
