@@ -10,6 +10,8 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.ContactsContract;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -30,6 +32,10 @@ public class MainActivity extends Activity {
 
     private TextToSpeech voz;
     private SpeechRecognizer reconhecedor;
+    private Handler gestorEscuta = new Handler(Looper.getMainLooper());
+private boolean escutaAtiva = false;
+    private static final long TEMPO_ESCUTA = 120000;
+private long inicioEscuta = 0;
     private TextView estado;
     private SharedPreferences memoria;
 
@@ -75,23 +81,32 @@ public class MainActivity extends Activity {
 
         falar.setOnClickListener(v -> iniciarEscuta());
         
-                                      iniciarEscuta();
-        
         cancelar.setOnClickListener(v -> {
-            if (reconhecedor != null) {
-                reconhecedor.cancel();
-            }
-            estado.setText("Escuta cancelada.");
-        });
 
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(
-                new String[]{Manifest.permission.RECORD_AUDIO},
-                PERMISSAO_AUDIO);
-        }
+    escutaAtiva = false;
+
+    gestorEscuta.removeCallbacksAndMessages(null);
+
+    if (reconhecedor != null) {
+        reconhecedor.cancel();
+        reconhecedor.destroy();
+        reconhecedor = null;
     }
 
+    estado.setText("Escuta cancelada.");
+    responder("Estou em pausa. Chama-me quando precisares.");
+});
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+        == PackageManager.PERMISSION_GRANTED) {
+
+    iniciarEscuta();
+
+} else {
+    requestPermissions(
+        new String[]{Manifest.permission.RECORD_AUDIO},
+        PERMISSAO_AUDIO);
+}}
     private String normalizar(String texto) {
         String resultado = Normalizer.normalize(
             texto.toLowerCase(Locale.ROOT),
@@ -101,71 +116,101 @@ public class MainActivity extends Activity {
     }
 
     private void iniciarEscuta() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            responder("O reconhecimento de voz não está disponível.");
-            return;
-        }
 
-        if (reconhecedor != null) {
-            reconhecedor.destroy();
-        }
+    escutaAtiva = true;
 
-        reconhecedor = SpeechRecognizer.createSpeechRecognizer(this);
-
-        reconhecedor.setRecognitionListener(new RecognitionListener() {
-
-            @Override
-            public void onReadyForSpeech(Bundle params) {
-                estado.setText("Estou a ouvir...");
-            }
-
-            @Override public void onBeginningOfSpeech() {}
-            @Override public void onRmsChanged(float rmsdB) {}
-            @Override public void onBufferReceived(byte[] buffer) {}
-
-            @Override
-            public void onEndOfSpeech() {
-                estado.setText("A processar...");
-            }
-
-            @Override
-public void onError(int error) {
-    estado.setText("Vou tentar ouvir novamente...");
-
-    new android.os.Handler(android.os.Looper.getMainLooper())
-        .postDelayed(() -> {
-            if (!isFinishing() && reconhecedor != null) {
-                iniciarEscuta();
-            }
-        }, 1000);
-}
-            @Override
-            public void onResults(Bundle results) {
-                ArrayList<String> textos =
-                    results.getStringArrayList(
-                        SpeechRecognizer.RESULTS_RECOGNITION);
-
-                if (textos != null && !textos.isEmpty()) {
-                    executarComando(textos.get(0));
-                }
-            }
-
-            @Override public void onPartialResults(Bundle results) {}
-            @Override public void onEvent(int eventType, Bundle params) {}
-        });
-
-        Intent pedido = new Intent(
-            RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-
-        pedido.putExtra(
-            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-
-        pedido.putExtra(
-            RecognizerIntent.EXTRA_LANGUAGE, "pt-PT");
-
-        reconhecedor.startListening(pedido);
+    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        responder("O reconhecimento de voz não está disponível.");
+        return;
     }
+
+    gestorEscuta.removeCallbacksAndMessages(null);
+
+    if (reconhecedor != null) {
+        reconhecedor.destroy();
+    }
+
+    reconhecedor = SpeechRecognizer.createSpeechRecognizer(this);
+
+    reconhecedor.setRecognitionListener(new RecognitionListener() {
+
+        @Override
+        public void onReadyForSpeech(Bundle params) {
+            estado.setText("Mukanda está à escuta...");
+        }
+
+        @Override public void onBeginningOfSpeech() {}
+        @Override public void onRmsChanged(float rmsdB) {}
+        @Override public void onBufferReceived(byte[] buffer) {}
+
+        @Override
+        public void onEndOfSpeech() {
+            estado.setText("A processar a tua fala...");
+        }
+
+        @Override
+        public void onError(int error) {
+            if (escutaAtiva) {
+                estado.setText("A preparar nova escuta...");
+
+                gestorEscuta.postDelayed(() -> {
+                    if (escutaAtiva && !isFinishing()) {
+                        iniciarEscuta();
+                    }
+                }, 1000);
+            }
+        }
+
+        @Override
+        public void onResults(Bundle results) {
+
+            ArrayList<String> textos =
+                results.getStringArrayList(
+                    SpeechRecognizer.RESULTS_RECOGNITION);
+
+            if (textos != null && !textos.isEmpty()) {
+                executarComando(textos.get(0));
+            }
+
+            if (escutaAtiva) {
+                gestorEscuta.postDelayed(() -> {
+                    if (escutaAtiva && !isFinishing()) {
+                        iniciarEscuta();
+                    }
+                }, 2500);
+            }
+        }
+
+        @Override public void onPartialResults(Bundle results) {}
+        @Override public void onEvent(int eventType, Bundle params) {}
+    });
+
+    Intent pedido = new Intent(
+        RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+
+    pedido.putExtra(
+        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+
+    pedido.putExtra(
+        RecognizerIntent.EXTRA_LANGUAGE, "pt-PT");
+
+    pedido.putExtra(
+        RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
+        3000);
+
+    pedido.putExtra(
+        RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,
+        3000);
+
+    reconhecedor.startListening(pedido);
+
+    gestorEscuta.postDelayed(() -> {
+        if (escutaAtiva && !isFinishing()) {
+            iniciarEscuta();
+        }
+    }, TEMPO_ESCUTA);
+}
 
     private void executarComando(String frase) {
         String comando = normalizar(frase);
@@ -425,31 +470,49 @@ private void abrirAplicacao(String nome) {
     }
 
     @Override
-    public void onRequestPermissionsResult(
+public void onRequestPermissionsResult(
         int requestCode, String[] permissions, int[] grantResults) {
 
-        super.onRequestPermissionsResult(
-            requestCode, permissions, grantResults);
+    super.onRequestPermissionsResult(
+        requestCode, permissions, grantResults);
 
-        if (requestCode == PERMISSAO_CONTACTOS) {
-            if (grantResults.length > 0 &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                responder("Autorização concedida. Podes repetir o pedido.");
-            } else {
-                responder("Preciso de autorização para consultar os contactos.");
-            }
+    if (grantResults.length == 0) {
+        return;
+    }
+
+    if (requestCode == PERMISSAO_AUDIO) {
+
+        if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            responder("Microfone autorizado. Estou pronto para ouvir.");
+            iniciarEscuta();
+        } else {
+            responder("Preciso de autorização para utilizar o microfone.");
+        }
+
+    } else if (requestCode == PERMISSAO_CONTACTOS) {
+
+        if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            responder("Autorização concedida. Podes repetir o pedido.");
+        } else {
+            responder("Preciso de autorização para consultar os contactos.");
         }
     }
+}
 
     @Override
-    protected void onDestroy() {
-        if (reconhecedor != null) reconhecedor.destroy();
+protected void onDestroy() {
+    escutaAtiva = false;
+    gestorEscuta.removeCallbacksAndMessages(null);
 
-        if (voz != null) {
-            voz.stop();
-            voz.shutdown();
-        }
-
-        super.onDestroy();
+    if (reconhecedor != null) {
+        reconhecedor.destroy();
+        reconhecedor = null;
     }
+
+    if (voz != null) {
+        voz.stop();
+        voz.shutdown();
+    }
+
+    super.onDestroy();
 }
