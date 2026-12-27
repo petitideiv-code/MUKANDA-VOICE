@@ -74,7 +74,9 @@ public class MainActivity extends Activity {
         });
 
         falar.setOnClickListener(v -> iniciarEscuta());
-
+        
+                                      iniciarEscuta();
+        
         cancelar.setOnClickListener(v -> {
             if (reconhecedor != null) {
                 reconhecedor.cancel();
