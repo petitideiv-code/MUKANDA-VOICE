@@ -129,10 +129,16 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onError(int error) {
-                estado.setText("Não consegui perceber. Tenta novamente.");
-            }
+public void onError(int error) {
+    estado.setText("Vou tentar ouvir novamente...");
 
+    new android.os.Handler(android.os.Looper.getMainLooper())
+        .postDelayed(() -> {
+            if (!isFinishing() && reconhecedor != null) {
+                iniciarEscuta();
+            }
+        }, 1000);
+}
             @Override
             public void onResults(Bundle results) {
                 ArrayList<String> textos =
